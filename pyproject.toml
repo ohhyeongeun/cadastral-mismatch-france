@@ -1,0 +1,20 @@
+[project]
+name = "cadastral-intelligence"
+version = "0.1.0"
+description = "Find disagreement between a cadastral map and observed buildings while accounting for map offset"
+requires-python = ">=3.12,<3.14"
+dependencies = ["numpy>=2", "pandas>=2.2,<3", "scipy>=1.14", "shapely>=2.0.6", "geopandas>=1.0", "pyproj>=3.7", "scikit-learn>=1.6", "matplotlib>=3.9"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+fetch = ["py7zr>=0.22"]
+
+[project.scripts]
+cadint = "cadint.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cadint"]

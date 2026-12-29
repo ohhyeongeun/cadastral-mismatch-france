@@ -9,7 +9,7 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-FILES = {"r": "results/results.json", "c": "confirm/results.json", "e": "confirm/explore.json"}
+FILES = {"r": "results/results.json", "c": "confirm/results.json", "e": "confirm/explore.json", "y": "confirm/explore_year.json"}
 DATA = {k: json.loads((HERE.parent / f).read_text(encoding="utf-8")) for k, f in FILES.items()}
 R, C = DATA["r"], DATA["c"]
 DERIVED = {"recovered": R["data"]["communes"] - R["known_answer"]["5"]["communes_with_error_over_half_a_metre"],
@@ -22,6 +22,7 @@ CONSTANTS = [
     r"at least 30\% of the smaller", "Its 20 inputs", "12 mainland regions", "2,000 bootstrap draws", "10,000 bootstrap draws", r"at 10\% and", r"at 50\%.",
     r"artificially by 5\,m", r"At 10\,m, candidates", r"at least 5\,m$^2$ beyond", r"pushed 4\,m across", r"at 2 and 6\,m", "at least 60 new registered buildings",
     "5 or more positives", "top 20 buildings", "aimed at 80 communes", "of the 20 drawn departments", r"by 50\,cm", r"precision of 6.93\%",
+    "recorded in 2020 or later", "recorded by 2009", "for 2010--2014", "for 2015--2019", "recorded before 2020", "top 20 per commune",
     "H1", "H2", "H3", "H4", "(1)", "(2)", "(3)", "2023", "2026"]
 
 

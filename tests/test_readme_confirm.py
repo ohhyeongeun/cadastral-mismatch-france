@@ -28,4 +28,9 @@ def test_readme_matches_confirmation():
              "durable_then_larger": "튼튼한 건물(가건물·온실 제외) 먼저, 그다음 큰 건물", "durable_then_newest": "튼튼한 건물 먼저, 그다음 최근 기록"}
     want += [f"| {n} | {num(e['model_minus_rule'][k]['mean_ap_of_rule'])} | {ci(e['model_minus_rule'][k])} |" for k, n in names.items()]
     want += [long(e["model_minus_rule"]["durable_then_newest"]), long(e["old_communes_rule_minus_offset_rule"]["durable_then_newest"])]
+    yr = json.loads((ROOT / "confirm" / "explore_year.json").read_text(encoding="utf-8"))
+    bands = {"up_to_2009": "2009년까지", "2010_2014": "2010~2014년", "2015_2019": "2015~2019년", "2020_or_later": "2020년 이후"}
+    want += [f"| {n} | {yr['by_year'][k]['candidates']:,} | {100 * yr['by_year'][k]['share']:.0f}% |" for k, n in bands.items()]
+    want += [ci(yr["ranker_minus_rule"][k]["offset"]) for k in ("before_2020", "2020_or_later")]
+    want += [f"상위 20동의 {100 * yr['share_recorded_2020_or_later']['ranker_top_20']:.0f}%", f"후보 전체에서는 {100 * yr['share_recorded_2020_or_later']['all_candidates']:.0f}%"]
     assert [w for w in want if w not in text] == []

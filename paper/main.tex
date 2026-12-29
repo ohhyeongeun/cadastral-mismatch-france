@@ -35,6 +35,8 @@ processing makes such lists more useful, scoring them against what the cadastre 
 \ci{c:primary_model_minus_offset}{0.075}{0.029}{0.118} in mean AP.
 (3)~\emph{Exploratory:} a one-line rule found afterwards, durable buildings first and then the newest database record, matched the ranker (ranker minus rule
 \ci{e:model_minus_rule/durable_then_newest}{-0.007}{-0.049}{0.033}). The gain is therefore no evidence that machine learning is needed.
+Later registration favours recently recorded buildings, and on candidates recorded before 2020 the ranker's advantage is not established
+(\ci{y:ranker_minus_rule/before_2020/offset}{0.056}{-0.002}{0.106}).
 The confirmation covers only communes with active cadastral updating. Nothing was tested in Korea or any other country.
 \end{abstract}
 
@@ -246,12 +248,21 @@ Shuffling groups of ranker inputs within communes points the same way. The large
 (\res{e:ap_lost_when_shuffled_within_communes/creation_year}{0.050}) and size, shape and height (\res{e:ap_lost_when_shuffled_within_communes/size_shape_height}{0.045}). A plausible reading is that a recently recorded building is often one
 whose registration is still under way, but we did not test this. Because the rule was picked with the new labels in view, it needs its own confirmation on communes not used here.
 
+\textbf{Does the gain hold for old records?} (Exploratory.) Later registration rewards buildings whose registration was already on its way. Among the
+\res{y:candidates}{9{,}038} candidates, \res{y:by_year/2020_or_later/share*100}{43}\% of those recorded in 2020 or later were registered by 2026, against
+\res{y:by_year/up_to_2009/share*100}{14}\% of those recorded by 2009, \res{y:by_year/2010_2014/share*100}{11}\% for 2010--2014 and
+\res{y:by_year/2015_2019/share*100}{19}\% for 2015--2019. The ranker leans the same way: \res{y:share_recorded_2020_or_later/ranker_top_20*100}{54}\% of its top 20 per commune
+were recorded in 2020 or later, against \res{y:share_recorded_2020_or_later/all_candidates*100}{22}\% of all candidates. Ranker minus offset rule is
+\ci{y:ranker_minus_rule/before_2020/offset}{0.056}{-0.002}{0.106} among candidates recorded before 2020 and
+\ci{y:ranker_minus_rule/2020_or_later/offset}{0.059}{-0.017}{0.134} among later ones. Splitting the data widens both intervals, so this does not show that the gain disappears.
+It does mean that we have not shown a gain on buildings that have been missing for long, which a cadastral check may care about most.
+
 \section{Limitations}
 
 \begin{itemize}\itemsep2pt
 \item \textbf{One country, one period.} All results are French. Nothing was tested in Korea, where the cadastre, its errors and its updating may differ. The ranker and the record-date rule also rely on BD TOPO attributes that other countries may lack.
 \item \textbf{Selected communes.} The confirmation covers communes with many new registrations. How the methods rank where the cadastre is rarely updated is unknown.
-\item \textbf{Later registration is a proxy.} It rewards finding buildings that were \emph{about to be registered}, which may differ from those that stay unregistered for long. A rule favouring recent records could exploit exactly this.
+\item \textbf{Later registration is a proxy.} It rewards finding buildings that were \emph{about to be registered}, which may differ from those that stay unregistered for long. Section~\ref{sec:explore} shows how strongly this favours recent records.
 \item \textbf{Limited reach.} In the first study, only \res{r:recall_like/overlap_any_2023_observed/value*100}{31}\% of the buildings newly registered by 2026 overlapped any building observed in 2023. The others could not have been found from these layers.
 \item \textbf{Vector data only.} We did not detect buildings in images, and parcel crossings were assessed only with artificial tests.
 \end{itemize}

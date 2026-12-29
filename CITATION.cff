@@ -4,7 +4,7 @@ title: "Which Buildings Are Missing from the Cadastre? Offset correction, simple
 type: software
 authors:
   - alias: ohhyeongeun
-version: 1.0.0
+version: 1.0.1
 date-released: 2026-12-30
 license: MIT
 repository-code: "https://github.com/ohhyeongeun/cadastral-mismatch-france"

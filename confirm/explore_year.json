@@ -1,0 +1,61 @@
+{
+ "note": "exploratory, chosen after the result; candidates only",
+ "candidates": 9038,
+ "year_missing": 0,
+ "by_year": {
+  "up_to_2009": {
+   "candidates": 4027,
+   "registered_later": 571,
+   "share": 0.14179289793891234
+  },
+  "2010_2014": {
+   "candidates": 1753,
+   "registered_later": 191,
+   "share": 0.10895607529948659
+  },
+  "2015_2019": {
+   "candidates": 1290,
+   "registered_later": 245,
+   "share": 0.18992248062015504
+  },
+  "2020_or_later": {
+   "candidates": 1968,
+   "registered_later": 851,
+   "share": 0.4324186991869919
+  }
+ },
+ "ranker_minus_rule": {
+  "before_2020": {
+   "offset": {
+    "value": 0.05603613164038623,
+    "low": -0.0021146130697044245,
+    "high": 0.10632093540659157,
+    "communes": 59
+   },
+   "durable_then_newest": {
+    "value": 0.04094567651874781,
+    "low": -0.015348650787196754,
+    "high": 0.09076563572343269,
+    "communes": 59
+   }
+  },
+  "2020_or_later": {
+   "offset": {
+    "value": 0.05929993427798075,
+    "low": -0.0165229484331636,
+    "high": 0.13407390493921426,
+    "communes": 54
+   },
+   "durable_then_newest": {
+    "value": 0.031142196631520735,
+    "low": -0.03513950216576682,
+    "high": 0.0936737273670186,
+    "communes": 54
+   }
+  }
+ },
+ "share_recorded_2020_or_later": {
+  "all_candidates": 0.2177472892232795,
+  "ranker_top_20": 0.5355029585798816
+ }
+}

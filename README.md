@@ -7,7 +7,7 @@
 > follow-up on 69 new communes, a frozen gradient-boosting ranker beat the offset rule within communes (mean difference 0.075, 95% interval 0.029 to 0.118),
 > but an exploratory one-line rule using record dates did as well as the model. Results are French and were not tested in Korea.
 
-**이 결과는 프랑스 공개 자료로 얻은 것이며, 한국에서는 검증하지 않았습니다.** AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
+**이 결과는 프랑스 공개 자료로 얻은 것이며, 한국에서는 검증하지 않았습니다.** 영문 논문 초안은 [paper/main.pdf](paper/main.pdf)입니다. AI의 도움을 받아 만들었고 동료 심사를 거치지 않았습니다.
 
 ## 결론
 

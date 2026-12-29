@@ -1,0 +1,284 @@
+\documentclass[10pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{natbib}
+\usepackage[hidelinks]{hyperref}
+
+% Measured values. The first argument names the value in the result files
+% (r = results/results.json, c = confirm/results.json, e = confirm/explore.json,
+% d = derived in check_numbers.py); it is not printed. check_numbers.py compares both.
+\newcommand{\res}[2]{\ensuremath{#2}}
+\newcommand{\ci}[4]{\ensuremath{#2} (\ensuremath{#3} to \ensuremath{#4})}
+
+\title{Which Buildings Are Missing from the Cadastre?\\
+\large Offset correction, simple rules and a frozen ranker\\ tested against later registration in France}
+\author{ohhyeongeun}
+\date{December 2026}
+
+\setlength{\floatsep}{18pt}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Comparing a cadastral map with an independent building layer yields long lists of buildings that may be unregistered. We ask which simple
+processing makes such lists more useful, scoring them against what the cadastre itself registered later. Using French open data from 2023 and the
+2026 cadastre, we ran a planned study of \res{r:data/communes}{24} communes and a planned confirmation, with a frozen model, on
+\res{c:data/communes}{69} new ones.
+(1)~\emph{Confirmatory:} estimating the local offset between the maps did not beat a fixed 2\,m tolerance: the difference in pooled average precision (AP) was
+\ci{r:h1_offset_minus_buffer_ap}{-0.009}{-0.016}{0.005}, 95\% interval.
+(2)~\emph{Confirmatory:} within new communes, a frozen gradient-boosting ranker beat a rule that lists candidates by size, by
+\ci{c:primary_model_minus_offset}{0.075}{0.029}{0.118} in mean AP.
+(3)~\emph{Exploratory:} a one-line rule found afterwards, durable buildings first and then the newest database record, matched the ranker (ranker minus rule
+\ci{e:model_minus_rule/durable_then_newest}{-0.007}{-0.049}{0.033}). The gain is therefore no evidence that machine learning is needed.
+The confirmation covers only communes with active cadastral updating. Nothing was tested in Korea or any other country.
+\end{abstract}
+
+\noindent\fbox{\parbox{0.975\linewidth}{\small This work was AI-assisted: an AI agent wrote most of the code, analysis and text. It has not been peer reviewed.
+A listed building is a place to check. It is not a finding about legality or ownership.}}
+
+\section{Introduction}
+
+A cadastre can miss buildings that exist on the ground. Overlaying it on an independent building layer and flagging observed buildings
+that no registered building covers is an obvious check, but two problems limit it. The layers may be misaligned, which creates false
+disagreement, and the list is usually too long to inspect, so its order matters.
+
+Both problems invite more elaborate methods: estimate and remove the local offset, or learn a ranking. We test whether either helps, and we score against
+an outcome that neither layer contained at the time, namely whether a new building appears at that place in the cadastre more than three years later.
+The answers are mostly deflationary:
+
+\begin{itemize}\itemsep2pt
+\item Offset correction worked as designed on artificial shifts, but the real offsets were small, and it did not beat a 2\,m tolerance (Section~\ref{sec:first}).
+\item A learned ranker did beat rules that order candidates by size, on new communes and under a plan fixed in advance (Section~\ref{sec:confirm}).
+\item Those rules were weak opponents. In an exploratory follow-up, a one-line rule using the date of the database record did as well as the ranker (Section~\ref{sec:explore}).
+\end{itemize}
+
+Throughout, \emph{confirmatory} marks tests whose hypothesis and metric were committed to version control before the outcome was computed, \emph{descriptive} marks
+planned or added side results without a decision attached, and \emph{exploratory} marks analyses devised after seeing the outcome. The commits are the author's own record; the plans were
+not lodged with an external registry.
+
+\section{Related work}
+
+\textbf{Aligning maps.} \citet{girard2019} train a network to align cadastre maps to images although the training labels are themselves misaligned, and
+note that neighbouring objects can be misaligned differently. \citet{vargas2019} align rural OpenStreetMap buildings by assuming that nearby
+buildings share similar shifts, then remove and add buildings. \citet{boussik2026} register cadastral footprints to footprints derived from laser scanning, using translation-only and more
+flexible models. We estimate only a local translation, and we ask whether it improves a downstream list instead of measuring alignment itself.
+
+\textbf{Finding buildings the cadastre lacks.} \citet{jovanovic2021} detect new, changed and demolished buildings from satellite images and cadastral data
+to support a Serbian register of building changes. \citet{acar2026} compares drone point clouds with a municipal base map in Turkey, after growing the mapped footprints by 50\,cm, a tolerance much like our
+buffer rule. \citet{wierzbicki2021} extract buildings from aerial images and laser scanning for cadastre updating in Poland. For Korea, \citet{lee2025} check building outlines in the national
+digital map against orthoimages and report full recall at a precision of 6.93\%, which shows how much such lists depend on manual review.
+
+\textbf{Matching building layers.} \citet{hecht2013} compare centroid and overlap criteria for deciding whether a building is present in OpenStreetMap, and
+\citet{brovelli2018} detect matching points and fit transformations before measuring completeness in Lombardy.
+
+This review comes from a small number of database queries and is not systematic. We did not come across a study that scores such candidates against a later edition of the same cadastre, but we make
+no claim to be first.
+
+\section{Data and definitions}
+\label{sec:data}
+
+\textbf{Layers.} The observed layer is the building theme of BD TOPO, the topographic database of the French mapping agency IGN \citep{bdtopo}, in the archived edition of 15 March 2023. The registered layer
+is the open French cadastre \citep{etalab} of 1 April 2023, and the outcome comes from its edition of 1 September 2026. The archived edition matters. The live service
+shows only the current state, where a building's stated origin might already reflect its registration.
+
+\textbf{Universe.} Many BD TOPO buildings are copied from the cadastre (median share over the first \res{r:data/communes}{24} communes: \res{r:data/copied_share_median*100}{90}\%), so they cannot reveal a missing registration. We keep buildings
+of any other origin with a footprint of at least 20\,m$^2$ and a centroid more than 10\,m inside the commune. IGN mostly keeps another origin where it found no cadastral
+counterpart, so belonging to this universe is itself informative. All methods are compared on the same universe.
+
+\textbf{Candidates.} An observed building is a candidate if registered buildings cover less than 20\% of its footprint. Three versions differ in how coverage is computed: \emph{no correction};
+\emph{2\,m buffer}, with registered buildings grown by 2\,m; and \emph{offset}, with the observed building moved by the local offset. That offset is the median displacement of the 30 nearest pairs of mutually
+closest centroids, with fallbacks to the commune median and to zero where pairs are few. Each rule ranks candidates first, larger footprints first, then all other buildings by size. A fourth rule, \emph{area only}, ignores the cadastre.
+
+\textbf{Outcome.} A building is \emph{positive} if a new building of the 2026 cadastre overlaps it by at least 30\% of the smaller footprint. A 2026 building is new if less than
+half of it is covered by the 2023 registered buildings grown by 2\,m. No offset estimate enters this label. A negative means \emph{not seen registered by September 2026}. It does not mean that the candidate is wrong.
+
+\textbf{Ranker.} The ranker is histogram gradient boosting from scikit-learn \citep{pedregosa2011} with fixed, untuned settings. Its 20 inputs come from the 2023 layers only: footprint size, shape and height;
+coverage under the three rules and distance to registered buildings; parcel and neighbourhood measures; use, nature, origin and source codes; and the year the database record was created.
+
+\section{First study: offset correction against a tolerance}
+\label{sec:first}
+
+\textbf{Design (confirmatory).} We drew one rural and one urban commune at random in one department of each of the 12 mainland regions. Hypothesis H1 was that the offset rule has a higher pooled AP than the
+2\,m buffer. H4 was that the ranker, tested only on departments it had not seen, beats the best simple rule. Intervals are 95\% percentile intervals from 2,000 bootstrap draws of whole communes.
+
+\textbf{Result.} Neither hypothesis was supported. The universe holds \res{r:data/universe}{10{,}708} buildings, of which \res{r:data/positives}{270} are positive (\res{r:ranking/base_rate/value*100}{2.5}\%).
+Offset minus buffer was \ci{r:h1_offset_minus_buffer_ap}{-0.009}{-0.016}{0.005} in AP, and ranker minus best simple rule was \ci{r:h4_model_minus_best_simple_ap}{-0.022}{-0.061}{0.073} (Table~\ref{tab:first}).
+Descriptively, offset minus buffer was also negative at the two other coverage thresholds we tried: \ci{r:sensitivity/cover_limit_0.1}{-0.007}{-0.014}{-0.001} at 10\% and
+\ci{r:sensitivity/cover_limit_0.5}{-0.011}{-0.023}{-0.003} at 50\%. The label grows the 2023 map by 2\,m, which could favour the buffer rule. With a label that aligns the layers and grows nothing, the
+difference was \ci{r:sensitivity/label_after_alignment/offset_minus_buffer_ap}{-0.008}{-0.016}{0.004}. With narrower or wider buffers, the interval also included zero.
+
+\begin{table}[t]
+\centering
+\caption{First study, \res{r:data/communes}{24} communes, all buildings pooled. AP is average precision for later registration with its 95\% interval. ``Kept'' counts the positives among candidates.}
+\label{tab:first}
+\small
+\begin{tabular}{lrrrl}
+\toprule
+Ranking & Candidates & Registered later & Kept & AP (95\% interval) \\
+\midrule
+Area only & -- & -- & -- & \ci{r:ranking/area_only/ap}{0.021}{0.007}{0.046} \\
+No correction & \res{r:ranking/raw/candidates}{4{,}106} & \res{r:ranking/raw/precision/value*100}{6.5}\% & \res{r:ranking/raw/positives_kept}{266} & \ci{r:ranking/raw/ap}{0.077}{0.026}{0.173} \\
+2\,m buffer & \res{r:ranking/buffer/candidates}{3{,}351} & \res{r:ranking/buffer/precision/value*100}{7.8}\% & \res{r:ranking/buffer/positives_kept}{261} & \ci{r:ranking/buffer/ap}{0.086}{0.028}{0.188} \\
+Offset & \res{r:ranking/offset/candidates}{4{,}086} & \res{r:ranking/offset/precision/value*100}{6.5}\% & \res{r:ranking/offset/positives_kept}{266} & \ci{r:ranking/offset/ap}{0.078}{0.026}{0.174} \\
+Gradient boosting & -- & -- & -- & \ci{r:ranking/model/ap}{0.064}{0.020}{0.195} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The candidate rate is not skill (descriptive).} Candidates were registered later more often (\res{r:ranking/offset/precision/value*100}{6.5}\%) than the universe as a whole (\res{r:ranking/base_rate/value*100}{2.5}\%). This is mostly
+mechanical. A positive requires a registered building that is new against the 2023 map, so nearly every positive was poorly covered in 2023 and is a candidate by construction
+(\res{r:ranking/offset/positives_kept}{266} of \res{r:data/positives}{270}). The fair question is how well a method orders buildings, above all among the candidates.
+
+\textbf{Why correction did not help (descriptive).} The estimator itself works. When we shifted the registered layer artificially by 5\,m, it recovered the shift in
+\res{d:recovered}{23} of \res{r:data/communes}{24} communes. At 10\,m, candidates without correction rose from \res{r:known_answer/0/candidates/raw}{4{,}106} to \res{r:known_answer/10/candidates/raw}{6{,}884}, but only from
+\res{r:known_answer/0/candidates/offset}{4{,}086} to \res{r:known_answer/10/candidates/offset}{4{,}087} with it (Figure~\ref{fig:known}). These rigid shifts are an easy case; we tested neither rotation nor stretching.
+The real maps left little to correct: the median offset was \res{r:offset/median_of_commune_medians_m}{0.4}\,m, and the typical distance between matched centroids fell only from \res{r:offset/residual_before_m}{1.2} to
+\res{r:offset/residual_after_m}{1.0}\,m. What remains is specific to single buildings, and a local translation cannot remove it. The tolerance absorbs part of it, at a price: of \res{r:known_answer/0/deleted}{235} registered buildings
+that we deleted on purpose, the buffer rule flagged \res{r:known_answer/0/deleted_found/buffer/value*100}{83}\% and the offset rule \res{r:known_answer/0/deleted_found/offset/value*100}{97}\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.74\linewidth]{figs/known_answer.pdf}
+\caption{Known-answer tests, first study. (a) Candidates when the registered map is shifted on purpose. (b) Share of deliberately deleted registered buildings that each rule flags.}
+\label{fig:known}
+\end{figure}
+
+\textbf{Parcel crossings (confirmatory, secondary hypotheses H2 and H3).} We also flagged buildings extending at least 5\,m$^2$ beyond their main parcel. Offset correction did not remove a clearly larger share of crossings than of
+missing-registration candidates (H2, difference \res{r:h2/difference_crossing_minus_missing_offset/value*100}{1.5} points, \res{r:h2/difference_crossing_minus_missing_offset/low*100}{-0.3} to \res{r:h2/difference_crossing_minus_missing_offset/high*100}{3.6}).
+Among \res{r:h3/pairs}{4{,}299} buildings that do not cross in the registered map, false crossings fell from \res{r:h3/false_crossing_raw/value*100}{17.1}\% to \res{r:h3/false_crossing_offset/value*100}{15.6}\% with the offset and to
+\res{r:h3/false_crossing_buffer/value*100}{2.7}\% with the tolerance. At equal false alarms, the tolerance found more buildings pushed 4\,m across a boundary (\res{r:h3/detected_after_push/4/buffer/value*100}{67}\% against
+\res{r:h3/at_the_false_alarm_rate_of_the_buffer/4/offset/detected/value*100}{55}\%); at 2 and 6\,m the intervals of the difference include zero. H3, which expected the offset rule to win, was supported only in that it lowers false crossings slightly.
+
+\textbf{Deviations.} Before any outcome was computed, a pilot town outside the sample showed that cadastre copies in BD TOPO carry past adjustments, so only buildings of other origin vote for the offset. After the first full run we added the
+planned comparison at equal false alarms, which had been left out, and made the ranker repeatable by rounding its inputs. These two later changes altered no definition and no conclusion.
+
+\textbf{A lead worth testing (exploratory).} Pooled AP compares buildings across communes, and \res{r:data/share_of_positives_in_top5_communes*100}{91}\% of positives came from five communes. Averaged \emph{within} the \res{r:sensitivity/mean_of_commune_ap/communes_with_positives}{12} communes
+that had positives, the ranker looked better than the offset rule (mean AP \res{r:sensitivity/mean_of_commune_ap/model}{0.389} against \res{r:sensitivity/mean_of_commune_ap/offset}{0.308}). We noticed this after seeing the results, so it could only motivate a new test.
+
+\section{Confirmation on new communes}
+\label{sec:confirm}
+
+\textbf{Design (confirmatory).} We fitted the ranker once on all \res{r:data/communes}{24} old communes, froze it, and committed its file hash with the plan. The hypothesis was that its mean within-commune AP exceeds that of the offset rule,
+which had the highest within-commune mean among the simple rules in the first study. The metric averages AP differences over communes with at least one positive. Intervals come from 10,000 bootstrap draws of communes. The plan required the same difference to be checked against each
+other rule, against the best of the four re-picked in every draw, and with whole departments redrawn; if any of these intervals had included zero, the result would have been called fragile.
+
+\textbf{Selection.} Half of the old communes had no positives, so we screened for communes with at least 60 new registered buildings between the two cadastre editions, and excluded maps that had been redrawn. The screen used the
+cadastre alone and saw no observed building, score or rule. It does use the later cadastre, however, so conclusions hold for \emph{communes with active cadastral updating}, and base rates do not represent France.
+All departments were new to the model. The list of communes was committed before their observed buildings were downloaded, and a hash of all scores before any label was computed.
+
+\textbf{Result.} The hypothesis was confirmed, and no required check made it fragile (Table~\ref{tab:confirm}, Figure~\ref{fig:confirm}). The \res{c:data/communes}{69} communes in \res{c:data/departments}{18} departments hold
+\res{c:data/universe}{29{,}630} buildings and \res{c:data/positives}{1{,}969} positives; \res{c:data/communes_with_positives}{64} communes have at least one. Mean within-commune AP was \res{c:mean_within_commune_ap/model}{0.419} for the ranker and
+\res{c:mean_within_commune_ap/offset}{0.344} for the offset rule, a difference of \ci{c:primary_model_minus_offset}{0.075}{0.029}{0.118}. The ranker was better in \res{c:communes_model_better}{45} communes and worse in
+\res{d:model_worse}{19}, in some of them by a wide margin.
+
+\begin{table}[t]
+\centering
+\caption{Confirmation, new communes: mean within-commune AP of the frozen ranker minus that of each comparator.}
+\label{tab:confirm}
+\small
+\begin{tabular}{llc}
+\toprule
+Status & Comparison & Difference (95\% interval) \\
+\midrule
+Confirmatory, primary & Offset rule & \ci{c:primary_model_minus_offset}{0.075}{0.029}{0.118} \\
+Confirmatory, required check & No correction & \ci{c:robustness/against_raw}{0.075}{0.029}{0.118} \\
+Confirmatory, required check & 2\,m buffer & \ci{c:robustness/against_buffer}{0.062}{0.018}{0.103} \\
+Confirmatory, required check & Area only & \ci{c:robustness/against_area_only}{0.267}{0.202}{0.325} \\
+Confirmatory, required check & Best of the four, re-picked per draw & \ci{c:robustness/against_best_of_four_repicked}{0.062}{0.018}{0.103} \\
+Confirmatory, required check & Offset rule, departments redrawn & \ci{c:robustness/bootstrap_over_departments}{0.075}{0.018}{0.128} \\
+\midrule
+Descriptive & Offset rule, among candidates only & \ci{c:secondary/among_offset_candidates_only}{0.079}{0.027}{0.129} \\
+Descriptive & Offset rule, communes with 5 or more positives & \ci{c:secondary/at_least_5_positives}{0.103}{0.056}{0.147} \\
+Descriptive & Offset rule, rural communes & \ci{c:secondary/rural}{0.096}{0.020}{0.162} \\
+Descriptive & Offset rule, urban communes & \ci{c:secondary/urban}{0.059}{-0.001}{0.116} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figs/confirm.pdf}
+\caption{Confirmation. (a) Difference in AP, ranker minus offset rule, in each new commune with a positive. (b) Mean differences with 95\% intervals. ``Candidates only'' and ``5 or more positives'' are descriptive; all other rows are confirmatory.}
+\label{fig:confirm}
+\end{figure}
+
+\textbf{Descriptive results.} The mechanical effect of Section~\ref{sec:first} is present here too: \res{c:data/positives_that_are_candidates}{1{,}858} of \res{c:data/positives}{1{,}969} positives are candidates. The comparison
+among candidates only avoids it, and the ranker's advantage remains (Table~\ref{tab:confirm}). An inspector visiting the top 20 buildings of each commune would find a mean of \res{c:secondary/top20_precision/model*100}{42}\% registered later with the ranker and
+\res{c:secondary/top20_precision/offset*100}{27}\% with the offset rule. These percentages apply to the selected communes only.
+
+\textbf{Deviations.} The plan aimed at 80 communes. Three of the 20 drawn departments had too few eligible communes, and we added none in their place. A check that no observed record postdates 15 March 2023 failed for records in five communes, all dated one day later.
+They still precede the registered layer, so we relaxed the check by one day before saving any score or computing any label. Without those communes the difference is
+\ci{c:secondary/without_communes_with_a_record_after_the_edition}{0.078}{0.031}{0.123} (descriptive).
+
+\section{Exploratory: is the ranker needed?}
+\label{sec:explore}
+
+The comparison rules order candidates by size alone. After seeing the confirmation result, we wrote down four other one-line orderings and scored them on the same new communes. Table~\ref{tab:explore} reports all four.
+``Durable'' excludes greenhouses and buildings that BD TOPO marks as light structures. ``Newest'' uses the year in which the database record was created, which is not necessarily the year of construction.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Exploratory}, devised after the outcome was known. Orderings of candidates on the new communes; non-candidates always follow.}
+\label{tab:explore}
+\small
+\begin{tabular}{lcc}
+\toprule
+Order of candidates & Mean AP & Ranker minus rule (95\% interval) \\
+\midrule
+Least covered first & \res{e:model_minus_rule/least_covered_first/mean_ap_of_rule}{0.368} & \ci{e:model_minus_rule/least_covered_first}{0.051}{0.009}{0.089} \\
+Durable first, then larger & \res{e:model_minus_rule/durable_then_larger/mean_ap_of_rule}{0.375} & \ci{e:model_minus_rule/durable_then_larger}{0.044}{0.001}{0.084} \\
+Newest record first & \res{e:model_minus_rule/newest_first/mean_ap_of_rule}{0.406} & \ci{e:model_minus_rule/newest_first}{0.013}{-0.029}{0.052} \\
+Durable first, then newest record & \res{e:model_minus_rule/durable_then_newest/mean_ap_of_rule}{0.426} & \ci{e:model_minus_rule/durable_then_newest}{-0.007}{-0.049}{0.033} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ordering durable candidates by record date cannot be told apart from the ranker, and it beats the offset rule by \ci{e:rule_minus_offset_rule/durable_then_newest}{0.082}{0.052}{0.114}. An interval that includes zero does not prove
+equivalence: it still allows a ranker advantage of about \res{e:model_minus_rule/durable_then_newest/high}{0.03} in AP. On the old communes the same rule beat the offset rule by \ci{e:old_communes_rule_minus_offset_rule/durable_then_newest}{0.119}{-0.049}{0.273}, the same
+direction but inconclusive.
+
+Shuffling groups of ranker inputs within communes points the same way. The largest loss in mean AP came from coverage and distance (\res{e:ap_lost_when_shuffled_within_communes/coverage_and_distance}{0.248}), followed by the record year
+(\res{e:ap_lost_when_shuffled_within_communes/creation_year}{0.050}) and size, shape and height (\res{e:ap_lost_when_shuffled_within_communes/size_shape_height}{0.045}). A plausible reading is that a recently recorded building is often one
+whose registration is still under way, but we did not test this. Because the rule was picked with the new labels in view, it needs its own confirmation on communes not used here.
+
+\section{Limitations}
+
+\begin{itemize}\itemsep2pt
+\item \textbf{One country, one period.} All results are French. Nothing was tested in Korea, where the cadastre, its errors and its updating may differ. The ranker and the record-date rule also rely on BD TOPO attributes that other countries may lack.
+\item \textbf{Selected communes.} The confirmation covers communes with many new registrations. How the methods rank where the cadastre is rarely updated is unknown.
+\item \textbf{Later registration is a proxy.} It rewards finding buildings that were \emph{about to be registered}, which may differ from those that stay unregistered for long. A rule favouring recent records could exploit exactly this.
+\item \textbf{Limited reach.} In the first study, only \res{r:recall_like/overlap_any_2023_observed/value*100}{31}\% of the buildings newly registered by 2026 overlapped any building observed in 2023. The others could not have been found from these layers.
+\item \textbf{Vector data only.} We did not detect buildings in images, and parcel crossings were assessed only with artificial tests.
+\end{itemize}
+
+\section{Conclusion}
+
+In these French data, estimating the offset between the maps did not beat a fixed tolerance. A frozen ranker beat size-ordered rules in a planned test on new communes. An exploratory rule based on the record date did as well as the ranker,
+so the practical lesson, still to be confirmed, is to try the attributes already in the database before training a model.
+
+\section*{Availability and acknowledgments}
+Code, derived data, both plans with all deviations, and the script that checks every number in this paper are at \url{https://github.com/ohhyeongeun/cadastral-mismatch-france}.
+The first study was run and tracked with OpenResearch~\citep{openresearch}.
+
+\begin{thebibliography}{99}\footnotesize\itemsep0pt
+\bibitem[Acar(2026)]{acar2026} H.~Acar. Automatic detection of illegally constructed buildings using single epoch UAV data. \emph{Gümüşhane Üniversitesi Fen Bilimleri Enstitüsü Dergisi}, 16(2):350--361, 2026. \url{https://doi.org/10.17714/gumusfenbil.1856457}.
+\bibitem[alphaXiv(2026)]{openresearch} alphaXiv. OpenResearch: The local-first harness and workspace for research agents. 2026. \url{https://github.com/alphaXiv/OpenResearch}.
+\bibitem[Boussik et~al.(2026)]{boussik2026} A.~Boussik, N.~Girard, L.~Duan, and B.~Vallet. A non-rigid polygon registration framework and its application to enhancing building footprint accuracy using aerial LiDAR. \emph{ISPRS Annals}, XI-1-2026:193--200, 2026. \url{https://doi.org/10.5194/isprs-annals-xi-1-2026-193-2026}.
+\bibitem[Brovelli and Zamboni(2018)]{brovelli2018} M.~A. Brovelli and G.~Zamboni. A new method for the assessment of spatial accuracy and completeness of OpenStreetMap building footprints. \emph{ISPRS International Journal of Geo-Information}, 7(8):289, 2018. \url{https://doi.org/10.3390/ijgi7080289}.
+\bibitem[Etalab(2026)]{etalab} Etalab. Cadastre (dataset). data.gouv.fr, accessed December 2026. \url{https://www.data.gouv.fr/datasets/cadastre}.
+\bibitem[Girard et~al.(2019)]{girard2019} N.~Girard, G.~Charpiat, and Y.~Tarabalka. Noisy supervision for correcting misaligned cadaster maps without perfect ground truth data. arXiv:1903.06529, 2019. \url{https://arxiv.org/abs/1903.06529}.
+\bibitem[Hecht et~al.(2013)]{hecht2013} R.~Hecht, C.~Kunze, and S.~Hahmann. Measuring completeness of building footprints in OpenStreetMap over space and time. \emph{ISPRS International Journal of Geo-Information}, 2(4):1066--1091, 2013. \url{https://doi.org/10.3390/ijgi2041066}.
+\bibitem[IGN(2026)]{bdtopo} IGN. BD TOPO (dataset). data.gouv.fr, accessed December 2026. \url{https://www.data.gouv.fr/datasets/bd-topo-r}.
+\bibitem[Jovanović et~al.(2021)]{jovanovic2021} D.~Jovanović, M.~Gavrilović, D.~Sladić, A.~Radulović, and M.~Govedarica. Building change detection method to support register of identified changes on buildings. \emph{Remote Sensing}, 13(16):3150, 2021. \url{https://doi.org/10.3390/rs13163150}.
+\bibitem[Lee et~al.(2025)]{lee2025} I.~Lee, C.-Y. Lee, J.~Cheon, B.~N. An, D.~J. Lee, and I.~Lee. Automatic verification of building depiction errors in national digital maps via context- and boundary-aware segmentation. \emph{Korean Journal of Remote Sensing}, 41(5):749--767, 2025. \url{https://doi.org/10.7780/kjrs.2025.41.5.5}.
+\bibitem[Pedregosa et~al.(2011)]{pedregosa2011} F.~Pedregosa, G.~Varoquaux, A.~Gramfort, et~al. Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research}, 12, 2011. \url{https://jmlr.org/papers/v12/pedregosa11a.html}.
+\bibitem[Vargas-Muñoz et~al.(2019)]{vargas2019} J.~E. Vargas-Muñoz, S.~Lobry, A.~X. Falcão, and D.~Tuia. Correcting rural building annotations in OpenStreetMap using convolutional neural networks. \emph{ISPRS Journal of Photogrammetry and Remote Sensing}, 147:283--293, 2019. \url{https://doi.org/10.1016/j.isprsjprs.2018.11.010}; preprint \url{https://arxiv.org/abs/1901.08190}.
+\bibitem[Wierzbicki et~al.(2021)]{wierzbicki2021} D.~Wierzbicki, O.~Matuk, and E.~Bielecka. Polish cadastre modernization with remotely extracted buildings from high-resolution aerial orthoimagery and airborne LiDAR. \emph{Remote Sensing}, 13(4):611, 2021. \url{https://doi.org/10.3390/rs13040611}.
+\end{thebibliography}
+
+\end{document}

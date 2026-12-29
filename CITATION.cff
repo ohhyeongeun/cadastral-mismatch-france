@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "Which Buildings Are Missing from the Cadastre? Offset correction, simple rules and a frozen ranker tested against later registration in France"
+type: software
+authors:
+  - alias: ohhyeongeun
+version: 1.0.0
+date-released: 2026-12-30
+license: MIT
+repository-code: "https://github.com/ohhyeongeun/cadastral-mismatch-france"

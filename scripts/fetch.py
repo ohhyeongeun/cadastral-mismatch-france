@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import geopandas as gpd
 import pandas as pd
 import py7zr
-from common import DATA, PILOT, RAW, T0, T1, WORKERS, bd_url, cad_url, read_layer, request
+from common import DATA, PILOT, RAW, ROOT, T0, T1, WORKERS, bd_url, cad_url, free_memory_gb, guard, read_layer, request
 
 CHUNK = 4_000_000
 
@@ -60,23 +60,29 @@ def buildings(dep, communes):
     out = {c: RAW / "bdtopo" / f"{c}.gpkg" for c in communes}
     if all(p.exists() for p in out.values()):
         return
+    guard()
     t = time.time()
     arc = archive(dep)
+    guard()
     t1 = time.time()
     tmp = pathlib.Path(tempfile.mkdtemp())  # short path: the archive's own folders are long
     with py7zr.SevenZipFile(arc) as z:
         z.extract(tmp, targets=[n for n in z.getnames() if n.split("/")[-1].startswith("BATIMENT.")])
     shp = next(tmp.rglob("BATIMENT.shp"))
+    big = sum(p.stat().st_size for p in tmp.rglob("*") if p.is_file()) / 1e9
     for c, p in out.items():
         b = read_layer(RAW / T0 / f"{c}-communes.json.gz").to_crs(2154).total_bounds
         gpd.read_file(shp, bbox=tuple(b)).to_file(p, driver="GPKG")
     shutil.rmtree(tmp)
+    size = arc.stat().st_size / 1e9
     arc.unlink()
-    print(f"dep {dep}: download {t1 - t:.0f}s, extract {time.time() - t1:.0f}s", flush=True)
+    print(f"dep {dep}: download {t1 - t:.0f}s, extract {time.time() - t1:.0f}s, archive {size:.2f} GB, layer {big:.2f} GB, free memory {free_memory_gb():.1f} GB, "
+          f"free disk {shutil.disk_usage(ROOT).free / 1e9:.1f} GB", flush=True)
 
 
 if __name__ == "__main__":
-    codes = PILOT if "--pilot" in sys.argv else list(pd.read_csv(DATA / "sample.csv", dtype=str).insee)
+    table = ROOT / "confirm" / "sample.csv" if "--confirm" in sys.argv else DATA / "sample.csv"
+    codes = PILOT if "--pilot" in sys.argv else list(pd.read_csv(table, dtype=str).insee)
     jobs = [(T0, c, x) for c in codes for x in ("batiments", "parcelles", "communes")]
     jobs += [(T1, c, "batiments") for c in codes]
     with ThreadPoolExecutor(WORKERS) as ex:

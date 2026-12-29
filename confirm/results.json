@@ -1,0 +1,148 @@
+{
+ "data": {
+  "communes": 69,
+  "departments": 18,
+  "universe": 29630,
+  "positives": 1969,
+  "communes_with_positives": 64,
+  "candidates": 9038,
+  "positives_that_are_candidates": 1858,
+  "share_of_positives_in_top5_communes": 0.35144743524631794
+ },
+ "verdict": "confirmed",
+ "underpowered_below_40_communes": false,
+ "primary_model_minus_offset": {
+  "value": 0.07489318603003292,
+  "low": 0.028694238553396072,
+  "high": 0.11837950728299142,
+  "communes": 64
+ },
+ "robustness": {
+  "against_raw": {
+   "value": 0.07487099602824593,
+   "low": 0.028749994497824845,
+   "high": 0.11808949698321661,
+   "communes": 64
+  },
+  "against_buffer": {
+   "value": 0.062034010747957224,
+   "low": 0.018299775033744026,
+   "high": 0.10346203928878346,
+   "communes": 64
+  },
+  "against_area_only": {
+   "value": 0.2665488360305362,
+   "low": 0.2020534263144952,
+   "high": 0.3250677881889778,
+   "communes": 64
+  },
+  "against_best_of_four_repicked": {
+   "value": 0.062034010747957224,
+   "low": 0.01827659404158948,
+   "high": 0.10346203928878346,
+   "communes": 64
+  },
+  "bootstrap_over_departments": {
+   "value": 0.07489318603003292,
+   "low": 0.018460174615107232,
+   "high": 0.12776902468310103,
+   "communes": 64,
+   "departments": 17
+  }
+ },
+ "mean_within_commune_ap": {
+  "model": 0.41856832159757196,
+  "offset": 0.34367513556753904,
+  "raw": 0.34369732556932603,
+  "buffer": 0.35653431084961473,
+  "area_only": 0.15201948556703576
+ },
+ "sd_of_difference": 0.18537437505948898,
+ "communes_model_better": 45,
+ "communes_equal": 0,
+ "secondary": {
+  "among_offset_candidates_only": {
+   "value": 0.07910563142031041,
+   "low": 0.02709969794963734,
+   "high": 0.12883220764434555,
+   "communes": 63,
+   "mean_ap": {
+    "model": 0.44145639554322036,
+    "offset": 0.36235076412290995
+   },
+   "base_rate_mean": 0.22328333644316556
+  },
+  "top20_precision_model_minus_offset": {
+   "value": 0.15234375,
+   "low": 0.09843750000000001,
+   "high": 0.20624999999999993,
+   "communes": 64
+  },
+  "top20_precision": {
+   "model": 0.42421875,
+   "offset": 0.271875,
+   "raw": 0.27265625,
+   "buffer": 0.27890625,
+   "area_only": 0.09531250000000001
+  },
+  "ap_minus_base_rate": {
+   "model": 0.31559884069861277,
+   "offset": 0.2407056546685798,
+   "raw": 0.24072784467036684,
+   "buffer": 0.2535648299506556,
+   "area_only": 0.049050004668076574
+  },
+  "pooled_ap": {
+   "model": 0.43712165816815396,
+   "offset": 0.2687312324545412,
+   "raw": 0.2688519034809805,
+   "buffer": 0.2826266503987318,
+   "area_only": 0.06017572287671218
+  },
+  "at_least_5_positives": {
+   "value": 0.10299904928029607,
+   "low": 0.0560656742492957,
+   "high": 0.14731892884075645,
+   "communes": 53,
+   "mean_ap": {
+    "model": 0.476115555322155,
+    "offset": 0.3731165060418589
+   }
+  },
+  "rural": {
+   "value": 0.09560070405666599,
+   "low": 0.01962250418544487,
+   "high": 0.16200655293463567,
+   "communes": 28,
+   "mean_ap": {
+    "model": 0.5001465990141352,
+    "offset": 0.4045458949574692
+   }
+  },
+  "urban": {
+   "value": 0.05878733867598507,
+   "low": -0.0014144987243781904,
+   "high": 0.11592178123794945,
+   "communes": 36,
+   "mean_ap": {
+    "model": 0.35511855027357836,
+    "offset": 0.2963312115975933
+   }
+  },
+  "without_communes_with_a_record_after_the_edition": {
+   "value": 0.07822733902865403,
+   "low": 0.030997246540433523,
+   "high": 0.12307220336616839,
+   "communes": 59,
+   "mean_ap": {
+    "model": 0.42391952479675843,
+    "offset": 0.3456921857681044
+   }
+  },
+  "pooled_model_minus_offset": {
+   "value": 0.16839042571361273,
+   "low": 0.09534612563553793,
+   "high": 0.23126249348049074
+  }
+ }
+}

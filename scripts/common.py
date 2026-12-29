@@ -1,7 +1,9 @@
 """Shared settings and a polite HTTP helper (at most 4 requests at once, generic agent)."""
 import gzip
 import io
+import os
 import pathlib
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -53,3 +55,26 @@ def read_layer(path):
     """Read a vector file, including .json.gz."""
     import geopandas as gpd
     return gpd.read_file(io.BytesIO(gzip.decompress(path.read_bytes())) if path.suffix == ".gz" else path)
+
+
+def free_memory_gb():
+    if os.name == "nt":
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in "abcdefg"]
+        m = Status(length=ctypes.sizeof(Status))
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.b / 2**30
+    return next(int(x.split()[1]) for x in open("/proc/meminfo") if x.startswith("MemAvailable")) / 2**20
+
+
+def guard(disk_gb=6.0, memory_gb=0.7, patience_s=1200):
+    """Stop when the disk is short; wait for memory, then stop if it stays short."""
+    if shutil.disk_usage(ROOT).free < disk_gb * 2**30:
+        raise SystemExit(f"stopped: less than {disk_gb} GB of disk is free")
+    end = time.time() + patience_s
+    while free_memory_gb() < memory_gb:
+        if time.time() > end:
+            raise SystemExit(f"stopped: less than {memory_gb} GB of memory is free")
+        time.sleep(20)

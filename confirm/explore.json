@@ -1,0 +1,93 @@
+{
+ "note": "exploratory, chosen after the result",
+ "model_minus_rule": {
+  "newest_first": {
+   "value": 0.012797652527179681,
+   "low": -0.02946015379904703,
+   "high": 0.05216436699224218,
+   "communes": 64,
+   "mean_ap_of_rule": 0.4057706690703923
+  },
+  "least_covered_first": {
+   "value": 0.050684584873204375,
+   "low": 0.008786856427345398,
+   "high": 0.08941712074097477,
+   "communes": 64,
+   "mean_ap_of_rule": 0.3678837367243676
+  },
+  "durable_then_larger": {
+   "value": 0.04383054899314248,
+   "low": 0.0013048226400221396,
+   "high": 0.08416869600480238,
+   "communes": 64,
+   "mean_ap_of_rule": 0.3747377726044295
+  },
+  "durable_then_newest": {
+   "value": -0.007359130812174319,
+   "low": -0.04947551343162562,
+   "high": 0.03274238008724955,
+   "communes": 64,
+   "mean_ap_of_rule": 0.4259274524097463
+  }
+ },
+ "rule_minus_offset_rule": {
+  "newest_first": {
+   "value": 0.06209553350285324,
+   "low": 0.03610711934939017,
+   "high": 0.09051594275340044,
+   "communes": 64
+  },
+  "least_covered_first": {
+   "value": 0.024208601156828546,
+   "low": 0.006223501071742458,
+   "high": 0.04088935391006001,
+   "communes": 64
+  },
+  "durable_then_larger": {
+   "value": 0.03106263703689044,
+   "low": 0.0188596012586424,
+   "high": 0.04482435220908924,
+   "communes": 64
+  },
+  "durable_then_newest": {
+   "value": 0.08225231684220724,
+   "low": 0.05232506821259675,
+   "high": 0.11428903331195191,
+   "communes": 64
+  }
+ },
+ "ap_lost_when_shuffled_within_communes": {
+  "creation_year": 0.05036110087054341,
+  "origin_and_source": 0.0046896541330110455,
+  "use_nature_light": 0.012769568151477562,
+  "size_shape_height": 0.04483704000492095,
+  "coverage_and_distance": 0.24827037888754494,
+  "parcel_and_neighbours": 0.025148495972050343
+ },
+ "old_communes_rule_minus_offset_rule": {
+  "newest_first": {
+   "value": 0.10482653554464805,
+   "low": -0.05990691559669928,
+   "high": 0.25482853529660815,
+   "communes": 12
+  },
+  "least_covered_first": {
+   "value": -0.015855192578475397,
+   "low": -0.1270349590491065,
+   "high": 0.07721058489701262,
+   "communes": 12
+  },
+  "durable_then_larger": {
+   "value": 0.049487645479327436,
+   "low": 0.013933841215446469,
+   "high": 0.09255956510514136,
+   "communes": 12
+  },
+  "durable_then_newest": {
+   "value": 0.1193389153207095,
+   "low": -0.04875336210138065,
+   "high": 0.27289354697142604,
+   "communes": 12
+  }
+ }
+}

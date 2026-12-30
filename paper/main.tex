@@ -33,10 +33,10 @@ processing makes such lists more useful, scoring them against what the cadastre 
 \ci{r:h1_offset_minus_buffer_ap}{-0.009}{-0.016}{0.005}, 95\% interval.
 (2)~\emph{Confirmatory:} within new communes, a frozen gradient-boosting ranker beat a rule that lists candidates by size, by
 \ci{c:primary_model_minus_offset}{0.075}{0.029}{0.118} in mean AP.
-(3)~\emph{Exploratory:} a one-line rule found afterwards, durable buildings first and then the newest database record, matched the ranker (ranker minus rule
-\ci{e:model_minus_rule/durable_then_newest}{-0.007}{-0.049}{0.033}). The gain is therefore no evidence that machine learning is needed.
-Later registration favours recently recorded buildings, and on candidates recorded before 2020 the ranker's advantage is not established
-(\ci{y:ranker_minus_rule/before_2020/offset}{0.056}{-0.002}{0.106}).
+(3)~\emph{Exploratory:} a one-line rule found afterwards, durable buildings first and then the newest database record, could not be distinguished from the ranker (ranker minus rule
+\ci{e:model_minus_rule/durable_then_newest}{-0.007}{-0.049}{0.033}). Whether machine learning is needed therefore remains open.
+Recently recorded buildings were registered later more often. When candidates are split at 2020, the ranker's advantage is not established in either half
+(\ci{y:ranker_minus_rule/before_2020/offset}{0.056}{-0.002}{0.106} before, \ci{y:ranker_minus_rule/2020_or_later/offset}{0.059}{-0.017}{0.134} after).
 The confirmation covers only communes with active cadastral updating. Nothing was tested in Korea or any other country.
 \end{abstract}
 
@@ -56,12 +56,12 @@ The answers are mostly deflationary:
 \begin{itemize}\itemsep2pt
 \item Offset correction worked as designed on artificial shifts, but the real offsets were small, and it did not beat a 2\,m tolerance (Section~\ref{sec:first}).
 \item A learned ranker did beat rules that order candidates by size, on new communes and under a plan fixed in advance (Section~\ref{sec:confirm}).
-\item Those rules were weak opponents. In an exploratory follow-up, a one-line rule using the date of the database record did as well as the ranker (Section~\ref{sec:explore}).
+\item Those rules were weak opponents. In an exploratory follow-up, a one-line rule using the date of the database record could not be told apart from the ranker (Section~\ref{sec:explore}).
 \end{itemize}
 
 Throughout, \emph{confirmatory} marks tests whose hypothesis and metric were committed to version control before the outcome was computed, \emph{descriptive} marks
 planned or added side results without a decision attached, and \emph{exploratory} marks analyses devised after seeing the outcome. The commits are the author's own record; the plans were
-not lodged with an external registry.
+not lodged with an external registry. The step-by-step commits are in a private working repository. The public one adds plans and results together, so readers cannot verify the order from it.
 
 \section{Related work}
 
@@ -89,8 +89,8 @@ is the open French cadastre \citep{etalab} of 1 April 2023, and the outcome come
 shows only the current state, where a building's stated origin might already reflect its registration.
 
 \textbf{Universe.} Many BD TOPO buildings are copied from the cadastre (median share over the first \res{r:data/communes}{24} communes: \res{r:data/copied_share_median*100}{90}\%), so they cannot reveal a missing registration. We keep buildings
-of any other origin with a footprint of at least 20\,m$^2$ and a centroid more than 10\,m inside the commune. IGN mostly keeps another origin where it found no cadastral
-counterpart, so belonging to this universe is itself informative. All methods are compared on the same universe.
+of any other origin with a footprint of at least 20\,m$^2$ and a centroid more than 10\,m inside the commune. Belonging to this universe may itself be
+informative, because IGN decides which origin to record. It does not mean that the cadastre lacks the building: \res{d:covered_share}{62}\% of these buildings were at least 20\% covered by registered ones. All methods are compared on the same universe.
 
 \textbf{Candidates.} An observed building is a candidate if registered buildings cover less than 20\% of its footprint. Three versions differ in how coverage is computed: \emph{no correction};
 \emph{2\,m buffer}, with registered buildings grown by 2\,m; and \emph{offset}, with the observed building moved by the local offset. That offset is the median displacement of the 30 nearest pairs of mutually
@@ -136,12 +136,12 @@ Gradient boosting & -- & -- & -- & \ci{r:ranking/model/ap}{0.064}{0.020}{0.195} 
 mechanical. A positive requires a registered building that is new against the 2023 map, so nearly every positive was poorly covered in 2023 and is a candidate by construction
 (\res{r:ranking/offset/positives_kept}{266} of \res{r:data/positives}{270}). The fair question is how well a method orders buildings, above all among the candidates.
 
-\textbf{Why correction did not help (descriptive).} The estimator itself works. When we shifted the registered layer artificially by 5\,m, it recovered the shift in
+\textbf{Why correction did not help (descriptive).} The estimator follows rigid shifts, although this does not validate its estimates of the real offsets. When we shifted the registered layer artificially by 5\,m, it recovered the shift in
 \res{d:recovered}{23} of \res{r:data/communes}{24} communes. At 10\,m, candidates without correction rose from \res{r:known_answer/0/candidates/raw}{4{,}106} to \res{r:known_answer/10/candidates/raw}{6{,}884}, but only from
 \res{r:known_answer/0/candidates/offset}{4{,}086} to \res{r:known_answer/10/candidates/offset}{4{,}087} with it (Figure~\ref{fig:known}). These rigid shifts are an easy case; we tested neither rotation nor stretching.
-The real maps left little to correct: the median offset was \res{r:offset/median_of_commune_medians_m}{0.4}\,m, and the typical distance between matched centroids fell only from \res{r:offset/residual_before_m}{1.2} to
-\res{r:offset/residual_after_m}{1.0}\,m. What remains is specific to single buildings, and a local translation cannot remove it. The tolerance absorbs part of it, at a price: of \res{r:known_answer/0/deleted}{235} registered buildings
-that we deleted on purpose, the buffer rule flagged \res{r:known_answer/0/deleted_found/buffer/value*100}{83}\% and the offset rule \res{r:known_answer/0/deleted_found/offset/value*100}{97}\%.
+The estimated real offsets were small: the median was \res{r:offset/median_of_commune_medians_m}{0.4}\,m, and the typical distance between matched centroids fell only from \res{r:offset/residual_before_m}{1.2} to
+\res{r:offset/residual_after_m}{1.0}\,m. A local translation did not remove the rest, and we did not test its cause. The median offset was above 1\,m in \res{r:offset/communes_over_1m}{4} communes, but they held only \res{d:over_1m_positives}{2} of the \res{r:data/positives}{270} positives, so the study says little about correction where offsets are large. The tolerance absorbs part of it, at a price: of \res{r:known_answer/0/deleted}{235} registered buildings
+that we deleted on purpose, the buffer rule flagged \res{r:known_answer/0/deleted_found/buffer/value*100}{83}\%, against \res{r:known_answer/0/deleted_found/offset/value*100}{97}\% with the offset and \res{r:known_answer/0/deleted_found/raw/value*100}{97}\% with no correction.
 
 \begin{figure}[t]
 \centering
@@ -210,8 +210,8 @@ Descriptive & Offset rule, urban communes & \ci{c:secondary/urban}{0.059}{-0.001
 \end{figure}
 
 \textbf{Descriptive results.} The mechanical effect of Section~\ref{sec:first} is present here too: \res{c:data/positives_that_are_candidates}{1{,}858} of \res{c:data/positives}{1{,}969} positives are candidates. The comparison
-among candidates only avoids it, and the ranker's advantage remains (Table~\ref{tab:confirm}). An inspector visiting the top 20 buildings of each commune would find a mean of \res{c:secondary/top20_precision/model*100}{42}\% registered later with the ranker and
-\res{c:secondary/top20_precision/offset*100}{27}\% with the offset rule. These percentages apply to the selected communes only.
+among candidates only avoids it, and the ranker's advantage remains (Table~\ref{tab:confirm}). Among the top 20 buildings of each commune, a mean of \res{d:top20_model}{39}\% were registered later with the ranker and
+\res{d:top20_offset}{25}\% with the offset rule (\res{c:secondary/top20_precision/model*100}{42}\% and \res{c:secondary/top20_precision/offset*100}{27}\% over the \res{c:data/communes_with_positives}{64} communes with a positive). These percentages apply to the selected communes only.
 
 \textbf{Deviations.} The plan aimed at 80 communes. Three of the 20 drawn departments had too few eligible communes, and we added none in their place. A check that no observed record postdates 15 March 2023 failed for records in five communes, all dated one day later.
 They still precede the registered layer, so we relaxed the check by one day before saving any score or computing any label. Without those communes the difference is
@@ -248,13 +248,14 @@ Shuffling groups of ranker inputs within communes points the same way. The large
 (\res{e:ap_lost_when_shuffled_within_communes/creation_year}{0.050}) and size, shape and height (\res{e:ap_lost_when_shuffled_within_communes/size_shape_height}{0.045}). A plausible reading is that a recently recorded building is often one
 whose registration is still under way, but we did not test this. Because the rule was picked with the new labels in view, it needs its own confirmation on communes not used here.
 
-\textbf{Does the gain hold for old records?} (Exploratory.) Later registration rewards buildings whose registration was already on its way. Among the
+\textbf{Does the gain hold for old records?} (Exploratory.) Later registration may favour buildings whose registration was already under way; we cannot observe this. Among the
 \res{y:candidates}{9{,}038} candidates, \res{y:by_year/2020_or_later/share*100}{43}\% of those recorded in 2020 or later were registered by 2026, against
 \res{y:by_year/up_to_2009/share*100}{14}\% of those recorded by 2009, \res{y:by_year/2010_2014/share*100}{11}\% for 2010--2014 and
 \res{y:by_year/2015_2019/share*100}{19}\% for 2015--2019. The ranker leans the same way: \res{y:share_recorded_2020_or_later/ranker_top_20*100}{54}\% of its top 20 per commune
 were recorded in 2020 or later, against \res{y:share_recorded_2020_or_later/all_candidates*100}{22}\% of all candidates. Ranker minus offset rule is
 \ci{y:ranker_minus_rule/before_2020/offset}{0.056}{-0.002}{0.106} among candidates recorded before 2020 and
-\ci{y:ranker_minus_rule/2020_or_later/offset}{0.059}{-0.017}{0.134} among later ones. Splitting the data widens both intervals, so this does not show that the gain disappears.
+\ci{y:ranker_minus_rule/2020_or_later/offset}{0.059}{-0.017}{0.134} among later ones. Against the one-line rule the differences are \ci{y:ranker_minus_rule/before_2020/durable_then_newest}{0.041}{-0.015}{0.091} and
+\ci{y:ranker_minus_rule/2020_or_later/durable_then_newest}{0.031}{-0.035}{0.094}, also inconclusive. Splitting the data widens the intervals, so this does not show that the gain disappears.
 It does mean that we have not shown a gain on buildings that have been missing for long, which a cadastral check may care about most.
 
 \section{Limitations}
@@ -262,14 +263,14 @@ It does mean that we have not shown a gain on buildings that have been missing f
 \begin{itemize}\itemsep2pt
 \item \textbf{One country, one period.} All results are French. Nothing was tested in Korea, where the cadastre, its errors and its updating may differ. The ranker and the record-date rule also rely on BD TOPO attributes that other countries may lack.
 \item \textbf{Selected communes.} The confirmation covers communes with many new registrations. How the methods rank where the cadastre is rarely updated is unknown.
-\item \textbf{Later registration is a proxy.} It rewards finding buildings that were \emph{about to be registered}, which may differ from those that stay unregistered for long. Section~\ref{sec:explore} shows how strongly this favours recent records.
+\item \textbf{Later registration is a proxy.} It may reward finding buildings that were \emph{about to be registered}, which may differ from those that stay unregistered for long. Section~\ref{sec:explore} shows how strongly this favours recent records.
 \item \textbf{Limited reach.} In the first study, only \res{r:recall_like/overlap_any_2023_observed/value*100}{31}\% of the buildings newly registered by 2026 overlapped any building observed in 2023. The others could not have been found from these layers.
 \item \textbf{Vector data only.} We did not detect buildings in images, and parcel crossings were assessed only with artificial tests.
 \end{itemize}
 
 \section{Conclusion}
 
-In these French data, estimating the offset between the maps did not beat a fixed tolerance. A frozen ranker beat size-ordered rules in a planned test on new communes. An exploratory rule based on the record date did as well as the ranker,
+In these French data, estimating the offset between the maps did not beat a fixed tolerance. A frozen ranker beat size-ordered rules in a planned test on new communes with active cadastral updating. An exploratory rule based on the record date could not be told apart from the ranker,
 so the practical lesson, still to be confirmed, is to try the attributes already in the database before training a model.
 
 \section*{Availability and acknowledgments}
